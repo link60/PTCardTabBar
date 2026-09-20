@@ -65,16 +65,35 @@ public class PTBarButton: UIButton {
     init(image: UIImage){
         super.init(frame: .zero)
         setImage(image, for: .normal)
-        isAccessibilityElement = true
-        updateAccessibilityTraits()
+        configureAccessibility()
     }
 
     required init?(coder aDecoder: NSCoder) {
         super.init(coder: aDecoder)
+        configureAccessibility()
+    }
+
+    private func configureAccessibility() {
         isAccessibilityElement = true
         updateAccessibilityTraits()
     }
 
+    /// Retire de l'arbre d'accessibilité les vues posées par `BadgeHub` — le disque et le
+    /// compteur, ajoutés en sous-vues du bouton.
+    ///
+    /// Sans ça, le compteur était exploré pour lui-même : VoiceOver annonçait un « 6 » orphelin à
+    /// côté du bouton porteur, sans dire de quoi il s'agissait. La valeur reste rendue, par
+    /// l'`accessibilityValue` du bouton (cf. `setBadge`).
+    ///
+    /// ⚠️ Ne PAS utiliser `accessibilityElementsHidden` sur le bouton pour ça : cette propriété
+    /// masque la vue **et** ses descendants, donc le bouton lui-même disparaît de l'arbre. Mesuré
+    /// — les cinq boutons des barres d'actions étaient devenus muets d'un coup.
+    private func hideBadgeFromAccessibility() {
+        for vue in subviews where vue !== imageView && vue !== titleLabel {
+            vue.isAccessibilityElement = false
+            vue.accessibilityElementsHidden = true
+        }
+    }
 
     override public var isSelected: Bool {
         didSet {
@@ -155,6 +174,7 @@ public class PTBarButton: UIButton {
         badge.setCount(value)
         badgeLayout(self)
         accessibilityValue = value > 0 ? "\(value)" : nil
+        hideBadgeFromAccessibility()
     }
 
     override public func layoutSubviews() {

@@ -164,7 +164,16 @@ public class PTCardTabBar: UIView {
                 select(at: min(selectedButtonIndex, items.count - 1), notifyDelegate: false)
             }
             updateIndicatorVisibility()
+            updateContainerAccessibilityTraits()
         }
+    }
+    
+    /// Le trait `.tabBar` fait annoncer « barre d'onglets » et donne le contexte aux boutons
+    /// explorés. Il ne vaut donc que pour une vraie barre d'onglets : posé inconditionnellement,
+    /// il faisait annoncer les barres d'actions — fermer, scanner, enregistrer — comme des barres
+    /// d'onglets, en promettant une navigation qui n'existe pas.
+    private func updateContainerAccessibilityTraits() {
+        accessibilityTraits = selectionStyle == .tabs ? .tabBar : .none
     }
     
     /// Teinte des boutons non sélectionnés. En barre d'actions, c'est la teinte normale : rien
@@ -231,11 +240,10 @@ public class PTCardTabBar: UIView {
         addSubview(stackView)
         addSubview(indicatorView)
         
-        // La barre n'est pas un élément à elle seule : elle contient les onglets. Le trait la fait
-        // annoncer comme barre d'onglets, ce qui donne le contexte à chaque bouton exploré.
+        // La barre n'est pas un élément à elle seule : elle contient les onglets.
         isAccessibilityElement = false
-        accessibilityTraits = .tabBar
         shouldGroupAccessibilityChildren = true
+        updateContainerAccessibilityTraits()
         
         self.layer.shadowColor = UIColor.black.cgColor
         self.layer.shadowOffset = CGSize(width: 3, height: 3)
