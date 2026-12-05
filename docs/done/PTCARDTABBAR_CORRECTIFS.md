@@ -1,6 +1,7 @@
 # Correctifs du pod `PTCardTabBar` — chantier lotti
 
-> **Carte ouverte le 2026-09-18 — `in-progress`, démarrée le 2026-09-18** (ex-`backlog/high`).
+> **Carte ouverte le 2026-09-18, démarrée le même jour, livrée le 2026-12-05 — `done`**
+> (ex-`backlog/high`, puis `in-progress`).
 > Remise en état du fork `link60` à partir du diagnostic de l'audit du même jour. L'urgence `high`
 > tenait à quatre constats (**E1** à **E4**) : des défauts fonctionnels **reproduits sur
 > simulateur**, dont deux atteignent DateLimite en production.
@@ -10,8 +11,10 @@
 > `F*` utilisés ici y renvoient et sont stables. Ne pas réécrire l'audit au fil des corrections :
 > c'est **cette carte** qui porte l'avancement.
 >
-> **Taille :** `L` — sept lots indépendants. **Les sept lots sont livrés.** Le bump de build et
-> l'upload TestFlight sont **en pause à la demande de Loïc** (2026-09-19).
+> **Taille :** `L` — sept lots indépendants. **Chantier clos le 2026-12-05.** Les sept lots sont
+> livrés, deux correctifs d'accessibilité ont suivi le 2026-09-20, et le travail est en production
+> depuis : DateLimite **et** howdy-ios tournent dessus. La ligne maintenue du fork s'appelle
+> désormais **`main`**.
 
 ---
 
@@ -51,18 +54,20 @@ publique côté app restent ce qu'ils sont ; on corrige ce qui est faux et on ne
 
 ## 4. Contrainte de livraison
 
-Le chantier vit sur la branche **`correctifs-audit`**, partie de `badge` au commit `de21149`.
-DateLimite pointe dessus le temps du chantier :
+Le chantier a vécu sur **`correctifs-audit`**, partie de `badge` au commit `de21149`. Depuis le
+2026-12-05, la ligne maintenue du fork s'appelle **`main`** et c'est elle que les deux applications
+consommatrices référencent :
 
 ```ruby
-pod 'PTCardTabBar', git: 'https://github.com/link60/PTCardTabBar.git', branch: 'correctifs-audit'
+pod 'PTCardTabBar', git: 'https://github.com/link60/PTCardTabBar.git', branch: 'main'
 ```
 
 `Pods/` est gitignoré côté app : un lot n'existe pour DateLimite qu'une fois **poussé** puis
 récupéré par `pod update PTCardTabBar`. Le `Podfile.lock` épingle un SHA et `s.version` du podspec
 ne bouge jamais — **c'est le SHA qui fait foi**, pas le numéro de version.
 
-En fin de chantier, `correctifs-audit` a vocation à remplacer `badge` (merge ou bascule du Podfile).
+`main` remplace `badge`, restée à `de21149` et sans commit propre. `correctifs-audit` pointe sur le
+même commit que `main` et n'est plus référencée nulle part : elle peut partir.
 
 Conséquence pratique : chaque lot se termine par un `pod update` côté app et une vérification que
 DateLimite **compile et se comporte** comme avant. Un lot n'est pas livré tant que ce dernier point
@@ -801,6 +806,37 @@ mensonge posé par la barre d'onglets, sans rapport avec son propre besoin.
 
 > Une entrée par session de travail : ce qui a été fait, ce qui a surpris, ce qui reste ouvert.
 > Les entrées les plus récentes en haut.
+
+### 2026-12-05 — Clôture, et la ligne du fork s'appelle `main`
+
+Trois mois ont passé. Le travail est en production : **DateLimite et howdy-ios** consomment tous
+deux le pod, sur le même commit, et les deux applications ont beaucoup avancé par-dessus.
+
+**Ce qui restait n'était que du rangement, sauf un point** : les deux `Podfile` pointaient encore
+sur une branche nommée « correctifs-audit », ce qui laisse croire à un provisoire à quiconque ouvre
+le fichier. La ligne maintenue s'appelle désormais **`main`**, créée depuis `correctifs-audit` au
+même commit — bascule à contenu identique, zéro changement de comportement, les deux `Podfile.lock`
+rechargés sur `1479c22`.
+
+**Deux défauts d'accessibilité de mon Lot 5 ont été corrigés le lendemain du chantier** (`1479c22`,
+le 2026-09-20), et méritent d'être lus :
+
+- le **badge était un élément accessible autonome** — `BadgeHub` ajoute ses vues en sous-vues du
+  bouton, VoiceOver annonçait donc un « 6 » orphelin à côté du bouton porteur. Les vues du badge
+  sortent de l'arbre, la valeur reste portée par l'`accessibilityValue` du bouton ;
+- le **trait `.tabBar` était posé sans condition** dans `setup()`, donc avant que `selectionStyle`
+  soit réglé : les deux barres d'**actions** de la fiche produit s'annonçaient « barre d'onglets »,
+  en promettant une navigation qui n'existe pas. Le trait suit désormais `selectionStyle`.
+
+Le commit garde aussi la trace d'une première tentative fautive — `accessibilityElementsHidden` posé
+sur le bouton masque la vue **et** ses descendants, donc les cinq boutons disparaissaient de l'arbre.
+Contre-intuitif, et trouvé par la mesure.
+
+> **Reste ouvert, côté app** : `ProductTabBarAccessibilityTests` lit `tabBar.items` et non les
+> boutons construits. Il est donc aveugle à une panne du pod — il est passé au vert contre la
+> version fautive ci-dessus, boutons muets compris. Seul `MainTabBarAccessibilityTests` lit
+> `button(at:)`. **Rien ne garde la chaîne item → bouton des barres d'actions.** Ce n'est pas du
+> ressort de cette carte, mais ça ne doit pas se perdre.
 
 ### 2026-09-19 — Build en pause, chantier en attente de clôture
 

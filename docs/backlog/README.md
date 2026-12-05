@@ -18,7 +18,7 @@
 ## `high/` — à dépiler en premier
 
 *(vide)* — `PTCARDTABBAR_CORRECTIFS.md` en est sorti le 2026-09-18 : il est passé **en cours** →
-[`../in-progress/PTCARDTABBAR_CORRECTIFS.md`](../in-progress/PTCARDTABBAR_CORRECTIFS.md).
+[`../done/PTCARDTABBAR_CORRECTIFS.md`](../done/PTCARDTABBAR_CORRECTIFS.md).
 
 ## `medium/` — quand la place se libère
 

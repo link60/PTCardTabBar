@@ -4,8 +4,8 @@
 > `HEAD = de21149`, conservé tel quel : il décrit l'état du code **avant tout correctif**. Ne pas le
 > réécrire au fil des corrections — c'est la carte de chantier qui porte l'avancement.
 >
-> **Chantier associé :** [`PTCARDTABBAR_CORRECTIFS.md`](../in-progress/PTCARDTABBAR_CORRECTIFS.md)
-> (`in-progress`) — c'est là que se suit le dev, lot par lot. Chaque lot y renvoie aux constats
+> **Chantier associé :** [`PTCARDTABBAR_CORRECTIFS.md`](../done/PTCARDTABBAR_CORRECTIFS.md)
+> (`done`) — c'est là que se suit le dev, lot par lot. Chaque lot y renvoie aux constats
 > `E*` / `M*` / `F*` numérotés ci-dessous, qui servent d'identifiants stables.
 >
 > **Périmètre :** [`PTCardTabBar/Classes/**`](../../PTCardTabBar/Classes).
@@ -404,7 +404,7 @@ configurer, pas le rendu.
 
 | # | Constat | Où | Preuve |
 |---|---|---|---|
-| **F1** | `ReplaceMe.swift` : fichier vide (0 octet), résidu du template CocoaPods → supprimer | [`PTCardTabBar/Classes/ReplaceMe.swift`](../../PTCardTabBar/Classes/ReplaceMe.swift) | Mesuré |
+| **F1** | `ReplaceMe.swift` : fichier vide (0 octet), résidu du template CocoaPods → supprimer | `PTCardTabBar/Classes/ReplaceMe.swift` *(supprimé au Lot 4)* | Mesuré |
 | **F2** | `add(item:)` et `remove(item:)` : code mort **et faux**. `add` force `item.image!` et crée un bouton en double (le `didSet` d'`items` a déjà tout reconstruit) ; `remove` fait `removeArrangedSubview` sans `removeFromSuperview` — le bouton reste visible — puis indexe `arrangedSubviews[index]` après reconstruction | [PTCardTabBar.swift:158](../../PTCardTabBar/Classes/PTCardTabBar.swift#L158), [:163](../../PTCardTabBar/Classes/PTCardTabBar.swift#L163) | Lecture |
 | **F3** | Code mort confirmé, zéro appelant dans pod + exemple + app : `PTClearCardTabBar`, `UIColor.by(r:g:b:a:)`, `pinToSafeArea`, `pinToSuperView`, `centerInSuperView`, `constraint(height:)`, `PTBarButton.init(forItem:)` | Extensions + `PTCardTabBar.swift:15`, `PTBarButton.swift:36` | Mesuré (grep exhaustif) |
 | **F4** | `deinit` de `PTCardTabBar` retire des targets : inutile (`UIControl` ne retient pas ses targets, et l'objet meurt), et touche le `lazy stackView` — qu'il instancie s'il ne l'était pas | [PTCardTabBar.swift:124-130](../../PTCardTabBar/Classes/PTCardTabBar.swift#L124) | Lecture |
@@ -460,7 +460,7 @@ eux-mêmes.
 ## Ordre de livraison
 
 Le découpage en lots, les critères de sortie et l'avancement vivent dans la carte de chantier :
-[`PTCARDTABBAR_CORRECTIFS.md`](../in-progress/PTCARDTABBAR_CORRECTIFS.md).
+[`PTCARDTABBAR_CORRECTIFS.md`](../done/PTCARDTABBAR_CORRECTIFS.md).
 
 ## Rappel de déploiement
 

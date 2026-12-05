@@ -35,18 +35,19 @@ départ.
 
 ### `in-progress/` — en cours
 
-- [`PTCARDTABBAR_CORRECTIFS.md`](in-progress/PTCARDTABBAR_CORRECTIFS.md) — `L`, **démarré le
-  2026-09-18** (ex-`backlog/high`), chantier **lotti en 7 lots**. Remise en état du pod à partir de
-  l'audit du même jour : quatre défauts mesurés sur simulateur iOS 27 (cycle de rétention, bouton
-  désactivé actionnable, surlignage d'onglet désynchronisé, course `hide`/`show`), puis nettoyage
-  d'API et accessibilité. **Lots 0, 1, 2 et 4 livrés** le 2026-09-18 — banc de validation remis en
-  route, course `hide`/`show`, bouton désactivé actionnable, `redraw`, cycle de rétention (A/B
-  mesuré dans DateLimite sur iPad) et nettoyage d'API. **Lots 3 et 5 en recette côté app**, **Lot 6** livré
-  (le forçage de classe de taille iPad est remplacé par l API dediee). Travaux sur la branche `correctifs-audit`.
+*(vide)*
 
 ### `done/` — livré
 
-*(vide)*
+- [`PTCARDTABBAR_CORRECTIFS.md`](done/PTCARDTABBAR_CORRECTIFS.md) — `L`, **livré le 2026-12-05**.
+  Remise en état du pod en **7 lots**, à partir de l'audit du 2026-09-18 : banc de validation remis
+  en route, course `hide`/`show`, bouton désactivé actionnable, `redraw`, cycle de rétention (A/B
+  mesuré sur iPad), unification de la sélection, nettoyage d'API et accessibilité. Deux correctifs
+  d'accessibilité ont suivi le 2026-09-20 — badge sorti de l'arbre, trait `.tabBar` conditionné à
+  `selectionStyle`. **En production depuis, sur DateLimite et howdy-ios.** La ligne du fork est
+  désormais `main`.
+  - ⚠️ **Reste ouvert, côté app** : `ProductTabBarAccessibilityTests` lit `tabBar.items` et non les
+    boutons construits — rien ne garde la chaîne item → bouton des barres d'actions.
 
 ### `reference/` — transverse, pas une colonne de statut
 
@@ -62,8 +63,8 @@ départ.
 
 ## Déploiement — à ne pas oublier
 
-Le chantier en cours vit sur la branche **`correctifs-audit`** (partie de `badge` au commit
-`de21149`), sur laquelle DateLimite pointe le temps des travaux.
+La ligne maintenue du fork est la branche **`main`** (ex-`correctifs-audit`, partie de `badge` au
+commit `de21149`). **DateLimite et howdy-ios** la référencent tous deux dans leur `Podfile`.
 
 `Pods/` est gitignoré côté app : un correctif ne prend effet qu'une fois **poussé**, puis récupéré
 par `pod update PTCardTabBar`. Le `Podfile.lock` épingle un SHA, et comme `s.version` du podspec ne
