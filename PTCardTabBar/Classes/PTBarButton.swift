@@ -27,7 +27,9 @@ public class PTBarButton: UIButton {
         // la barre et rogné par le bord de l'écran.
         let rtl = button.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let origine = rtl ? (button.bounds.width - x - taille) : x
-        button.badge.setCircleAtFrame(CGRect(x: origine, y: -25, width: taille, height: taille))
+        // Depuis le haut de l'icône et non du bouton : dans la colonne, le bouton occupe toute sa case.
+        let haut = button.imageView?.frame.minY ?? 0
+        button.badge.setCircleAtFrame(CGRect(x: origine, y: haut - 25, width: taille, height: taille))
         button.badge.scaleCircleSize(by: 0.9)
         // Suit les réglages de taille de texte, plafonné pour que le badge ne dévore pas l'icône.
         let metrics = UIFontMetrics(forTextStyle: .caption1)

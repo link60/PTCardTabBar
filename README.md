@@ -38,6 +38,22 @@ Les deux valeurs doivent être des `Int`. L'observateur est posé par
 `PTCardTabBarController.viewDidLoad`, donc la notification n'a d'effet qu'une fois la vue du
 contrôleur chargée.
 
+## Colonne système (iPhone Duo)
+
+Sur iPhone Duo, iOS range ses barres dans une colonne sur le côté. La barre peut s'y poser à la
+verticale. C'est **éteint par défaut** :
+
+```swift
+cardTabBarController.followsSystemColumn = true
+// Facultatif : place à garder sous la barre pour un bouton de l'app, la même sur tous les onglets.
+cardTabBarController.columnBottomInset = 72
+```
+
+⚠️ Dans la colonne, plus rien n'est réservé en bas des écrans (`additionalSafeAreaInsets` à zéro).
+Avant d'allumer, vérifier qu'aucune vue de l'app n'est posée dans cette marge.
+
+Sans effet sur les autres appareils, et sur les `PTCardTabBar` posées hors du contrôleur.
+
 ## Requirements
 
 ## Installation

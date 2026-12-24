@@ -121,6 +121,39 @@ public class PTCardTabBar: UIView {
         }
     }
     
+    /// Côté de la colonne système où la barre est posée à la verticale ; `nil`, l'horizontale
+    /// habituelle.
+    ///
+    /// Interne à dessein : seul `PTCardTabBarController` la règle. Une barre posée ailleurs, comme
+    /// les barres d'actions d'une fiche, reste donc horizontale quoi qu'il arrive.
+    var columnEdge: NSDirectionalRectEdge? {
+        didSet {
+            guard columnEdge != oldValue else { return }
+            stackView.axis = columnEdge == nil ? .horizontal : .vertical
+            stackView.alignment = columnEdge == nil ? .center : .fill
+            // Avant d'accrocher l'indicateur : son ancienne contrainte porte sur le nouvel axe.
+            indicatorButtonConstraint?.isActive = false
+            attachIndicatorToBar()
+            if selectionStyle == .tabs, !items.isEmpty {
+                select(at: selectedButtonIndex, notifyDelegate: false)
+            }
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
+    }
+    
+    /// Côté d'une case, donc aussi largeur de la barre, une fois dans la colonne.
+    static let columnExtent: CGFloat = 56
+    /// Distance au bord de l'écran, dans la colonne.
+    static let columnMargin: CGFloat = 20
+    
+    /// À la verticale, la hauteur se déduit du nombre d'onglets : le contrôleur n'a pas à suivre
+    /// `items`, que l'app réaffecte à tout moment.
+    override open var intrinsicContentSize: CGSize {
+        guard columnEdge != nil else { return super.intrinsicContentSize }
+        return CGSize(width: Self.columnExtent, height: Self.columnExtent * CGFloat(items.count))
+    }
+    
     lazy var stackView: UIStackView = {
         let stackView = UIStackView(arrangedSubviews: [])
         stackView.axis = .horizontal
@@ -198,8 +231,23 @@ public class PTCardTabBar: UIView {
     }
     
     
-    private var indicatorViewYConstraint: NSLayoutConstraint!
-    private var indicatorViewXConstraint: NSLayoutConstraint!
+    /// Tient l'indicateur au bord de la barre : dessous à l'horizontale, du côté du bord de l'écran
+    /// dans la colonne.
+    private var indicatorBarConstraint: NSLayoutConstraint!
+    /// Aligne l'indicateur sur l'onglet sélectionné.
+    private var indicatorButtonConstraint: NSLayoutConstraint!
+    
+    private func attachIndicatorToBar() {
+        indicatorBarConstraint?.isActive = false
+        if columnEdge == .leading {
+            indicatorBarConstraint = indicatorView.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 8)
+        } else if columnEdge == .trailing {
+            indicatorBarConstraint = indicatorView.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -8)
+        } else {
+            indicatorBarConstraint = indicatorView.topAnchor.constraint(equalTo: stackView.bottomAnchor, constant: -10.5)
+        }
+        indicatorBarConstraint.isActive = true
+    }
     
     /// Onglet actuellement sélectionné, mémorisé par la barre elle-même. Sert à retrouver la
     /// sélection après une reconstruction des boutons : sans lui, toute mutation d'`items`
@@ -272,14 +320,13 @@ public class PTCardTabBar: UIView {
     
     
     open func reloadViews(){
-        indicatorViewYConstraint?.isActive = false
-        indicatorViewYConstraint = indicatorView.topAnchor.constraint(equalTo: stackView.bottomAnchor, constant: -10.5)
-        indicatorViewYConstraint.isActive = true
+        attachIndicatorToBar()
+        invalidateIntrinsicContentSize()
         
-        // La contrainte d'abscisse vise un bouton qu'on s'apprête à retirer : la laisser en place
+        // Cette contrainte vise un bouton qu'on s'apprête à retirer : la laisser en place
         // reviendrait à retenir une vue morte jusqu'à la prochaine sélection.
-        indicatorViewXConstraint?.isActive = false
-        indicatorViewXConstraint = nil
+        indicatorButtonConstraint?.isActive = false
+        indicatorButtonConstraint = nil
         
         for button in (stackView.arrangedSubviews.compactMap { $0 as? PTBarButton }) {
             stackView.removeArrangedSubview(button)
@@ -324,8 +371,8 @@ public class PTCardTabBar: UIView {
         let cible = boutons[safe: index]
         
         if selectionStyle == .tabs {
-            indicatorViewXConstraint?.isActive = false
-            indicatorViewXConstraint = nil
+            indicatorButtonConstraint?.isActive = false
+            indicatorButtonConstraint = nil
             
             for (bIndex, button) in boutons.enumerated() {
                 button.selectedColor = tintColor
@@ -335,8 +382,10 @@ public class PTCardTabBar: UIView {
             
             if let cible = cible {
                 selectedButtonIndex = index
-                indicatorViewXConstraint = indicatorView.centerXAnchor.constraint(equalTo: cible.centerXAnchor)
-                indicatorViewXConstraint?.isActive = true
+                indicatorButtonConstraint = columnEdge == nil
+                    ? indicatorView.centerXAnchor.constraint(equalTo: cible.centerXAnchor)
+                    : indicatorView.centerYAnchor.constraint(equalTo: cible.centerYAnchor)
+                indicatorButtonConstraint?.isActive = true
             }
             
             UIView.animate(withDuration: 0.25) {
@@ -393,9 +442,10 @@ public class PTCardTabBar: UIView {
     
     override open func layoutSubviews() {
         super.layoutSubviews()
-        stackView.frame = bounds.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: indicatorIsHidden ? 0 : 8, right: 0))
+        let hasIndicatorBelow = !indicatorIsHidden && columnEdge == nil
+        stackView.frame = bounds.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: hasIndicatorBelow ? 8 : 0, right: 0))
         effectView?.frame = bounds
-        layer.cornerRadius = bounds.height / 2
+        layer.cornerRadius = (columnEdge == nil ? bounds.height : bounds.width) / 2
         effectView?.layer.cornerRadius = layer.cornerRadius
         // Sans shadowPath, Core Animation redessine l'ombre hors écran à chaque changement de taille.
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath

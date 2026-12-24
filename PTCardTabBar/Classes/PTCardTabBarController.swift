@@ -76,8 +76,7 @@ open class PTCardTabBarController: UITabBarController, CardTabBarDelegate {
             guard isViewLoaded, tabBarHeight != oldValue else { return }
             heightConstraint?.constant = tabBarHeight
             smallBottomViewTopConstraint?.constant = tabBarHeight
-            additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0,
-                                                   bottom: tabBarHeight + bottomSpacing, right: 0)
+            additionalSafeAreaInsets = reservedInsets
             view.setNeedsLayout()
         }
     }
@@ -104,13 +103,83 @@ open class PTCardTabBarController: UITabBarController, CardTabBarDelegate {
     fileprivate var trailingConstraint: NSLayoutConstraint!
     fileprivate var heightConstraint: NSLayoutConstraint?
     fileprivate var smallBottomViewTopConstraint: NSLayoutConstraint?
+    /// Les contraintes de la barre horizontale, puis celles de la barre dans la colonne : jamais
+    /// les deux jeux actifs ensemble.
+    fileprivate var bottomConstraints: [NSLayoutConstraint] = []
+    fileprivate var columnConstraints: [NSLayoutConstraint] = []
+    fileprivate var columnBottomConstraint: NSLayoutConstraint?
+    
+    /// Range la barre, à la verticale, dans la colonne que le système réserve aux siennes sur iPhone
+    /// Duo. Sans effet là où il n'y a pas de colonne.
+    ///
+    /// Éteint par défaut : dans la colonne, plus rien n'est réservé en bas, or une app peut avoir
+    /// posé ses propres vues dans cette marge. À elle de vérifier avant d'allumer.
+    public var followsSystemColumn = false {
+        didSet {
+            if isViewLoaded { updateTabBarPlacement() }
+        }
+    }
+    
+    /// Place laissée sous la barre dans la colonne, pour un bouton de l'app. À garder identique sur
+    /// tous les onglets, même ceux qui n'ont pas ce bouton : la barre ne doit pas bouger sous le
+    /// doigt quand on change d'onglet. Sans effet hors de la colonne.
+    public var columnBottomInset: CGFloat = 0 {
+        didSet { columnBottomConstraint?.constant = -(bottomSpacing + columnBottomInset) }
+    }
+    
+    /// Côté de la colonne système, `nil` quand il n'y en a pas ou que l'app ne la suit pas.
+    fileprivate var systemColumnEdge: NSDirectionalRectEdge? {
+        guard followsSystemColumn, #available(iOS 27.1, *) else { return nil }
+        switch traitCollection.verticalBarEdge {
+        case .leading: return .leading
+        case .trailing: return .trailing
+        default: return nil
+        }
+    }
+    
+    /// Vrai après `setCardTabBarHidden(true)`, qui rend aussi la place de la barre.
+    fileprivate var isCardTabBarRemoved = false
+    
+    /// Place à réserver sous les écrans enfants. Dans la colonne, la barre ne recouvre plus rien.
+    fileprivate var reservedInsets: UIEdgeInsets {
+        guard !isCardTabBarRemoved, customTabBar.columnEdge == nil else { return .zero }
+        return UIEdgeInsets(top: 0, left: 0, bottom: tabBarHeight + bottomSpacing, right: 0)
+    }
+    
+    /// Pose la barre dans la colonne système, ou la remet en bas.
+    ///
+    /// Tout le mode vertical tient ici : `leftSpacing`, `rightSpacing` et `redrawCustomTabBar`
+    /// restent utilisables, ils règlent des contraintes inactives.
+    fileprivate func updateTabBarPlacement() {
+        let edge = systemColumnEdge
+        guard edge != customTabBar.columnEdge else { return }
+        // Sans animation : les boutons glisseraient depuis une mise en page intermédiaire.
+        UIView.performWithoutAnimation { customTabBar.columnEdge = edge }
+        
+        NSLayoutConstraint.deactivate(columnConstraints + bottomConstraints)
+        if let edge {
+            // Au bord de l'écran et non centrée dans la zone sûre : c'est à cette distance que
+            // tombe l'axe des boutons système. Le guide `.bar(onEdge:extent:)` d'iOS 27.1 a été
+            // essayé : il colle la barre au bord et s'arrête 110 pt au-dessus du bas.
+            let margin = PTCardTabBar.columnMargin
+            let bottom = customTabBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor,
+                                                              constant: -(bottomSpacing + columnBottomInset))
+            columnBottomConstraint = bottom
+            columnConstraints = [
+                edge == .leading
+                    ? customTabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: margin)
+                    : customTabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -margin),
+                bottom,
+            ]
+        }
+        NSLayoutConstraint.activate(edge == nil ? bottomConstraints : columnConstraints)
+        additionalSafeAreaInsets = reservedInsets
+    }
     
     override open func viewDidLoad() {
         super.viewDidLoad()
         
-        if #available(iOS 11.0, *) {
-            self.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: tabBarHeight + bottomSpacing, right: 0)
-        }
+        self.additionalSafeAreaInsets = reservedInsets
         
         // iPadOS 18 a introduit un sélecteur d'onglets natif — une pilule centrée dans la barre de
         // navigation — qui double la barre « carte » de ce pod. On le masque par l'API dédiée.
@@ -140,6 +209,13 @@ open class PTCardTabBarController: UITabBarController, CardTabBarDelegate {
         // notifyDelegate: false — le contrôleur connaît déjà son index. Notifier ici relançait
         // cardTabBar(_:didSelectItemAt:), donc un popToRootViewController animé en plein viewDidLoad.
         customTabBar.select(at: selectedIndex, notifyDelegate: false)
+        
+        updateTabBarPlacement()
+        if #available(iOS 27.1, *) {
+            registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (controller: PTCardTabBarController, _) in
+                controller.updateTabBarPlacement()
+            }
+        }
     }
     
     /// Masque ou réaffiche la barre en ajustant aussi `additionalSafeAreaInsets`, donc en
@@ -152,7 +228,8 @@ open class PTCardTabBarController: UITabBarController, CardTabBarDelegate {
     open func setCardTabBarHidden(_ isHidden: Bool, animated: Bool) {
         let block = {
             self.customTabBar.alpha = isHidden ? 0 : 1
-            self.additionalSafeAreaInsets = isHidden ? .zero : UIEdgeInsets(top: 0, left: 0, bottom: self.tabBarHeight + self.bottomSpacing, right: 0)
+            self.isCardTabBarRemoved = isHidden
+            self.additionalSafeAreaInsets = self.reservedInsets
         }
         
         if animated {
@@ -187,19 +264,21 @@ open class PTCardTabBarController: UITabBarController, CardTabBarDelegate {
         customTabBar.delegate = self
         self.view.addSubview(customTabBar)
         
-        customTabBar.bottomAnchor.constraint(equalTo: smallBottomView.topAnchor, constant: 0).isActive = true
-        heightConstraint = customTabBar.heightAnchor.constraint(equalToConstant: tabBarHeight)
-        heightConstraint?.isActive = true
+        let height = customTabBar.heightAnchor.constraint(equalToConstant: tabBarHeight)
+        heightConstraint = height
         
         // On ancre sur la barre, pas sur SON safeAreaLayoutGuide : celui-ci se déduit de la
         // position de la barre, qui dépend de cette contrainte — une dépendance circulaire que le
         // moteur ne résout qu'en multipliant les passes de layout. La barre ne touchant aucun bord
         // d'écran, ses insets sont nuls et le résultat géométrique est identique.
         leadingConstraint = customTabBar.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor, constant: leftSpacing)
-        leadingConstraint.isActive = true
-        
         trailingConstraint = customTabBar.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -rightSpacing)
-        trailingConstraint.isActive = true
+        
+        bottomConstraints = [
+            customTabBar.bottomAnchor.constraint(equalTo: smallBottomView.topAnchor),
+            height, leadingConstraint, trailingConstraint,
+        ]
+        NSLayoutConstraint.activate(bottomConstraints)
         
         self.view.bringSubviewToFront(customTabBar)
         self.view.bringSubviewToFront(smallBottomView)
